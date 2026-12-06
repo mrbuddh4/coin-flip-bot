@@ -29,6 +29,13 @@ function paymentURI(game, player) {
 }
 function networkName(chain) { if (chain.label) return chain.label; return chain.env.SOLANA_CLUSTER === 'mainnet-beta' ? 'Solana mainnet' : 'Solana devnet (test coins)'; }
 function summary(g) { return `${escape(fromUnits(g.wager, g.token.decimals))} ${escape(g.token.symbol)}`; }
+function helpText(multiChain) {
+  return `<b>How to Play</b>\n\n1. Type /flip in a group.\n2. Open the bot. ${multiChain ? 'Choose a network and token' : 'Choose a token'}, then enter an amount.\n3. Send the payment. Tap Check Deposit once.\n4. A player taps Accept Challenge and pays the same amount.\n\nThe winner gets 90% of the total. If the game ends before the flip, recorded payments are returned to the wallets that sent them.\n\nIf you send too much, the extra is returned. Use /wallet to set or change your wallet addresses.`;
+}
+// A typed help command is a new message. Leave the player's current game screen alone.
+function registerHelpCommand(bot, multiChain = false) {
+  bot.command('help', ctx => ctx.reply(helpText(multiChain), { parse_mode: 'HTML' }));
+}
 class SolanaInterface {
   constructor(bot, service, scanner, env = process.env) {
     Object.assign(this, { bot, service, scanner, env });
@@ -71,7 +78,7 @@ class SolanaInterface {
     this.bot.command('leaderboard', wrap(ctx => this.leaderboard(ctx)));
     this.bot.command('shame', wrap(ctx => this.leaderboard(ctx, true)));
     this.bot.command('wallofshame', wrap(ctx => this.leaderboard(ctx, true)));
-    this.bot.command('help', wrap(ctx => this.help(ctx)));
+    if (!this.multiChain) registerHelpCommand(this.bot);
     this.bot.action(/^s:/, wrap(ctx => this.action(ctx)));
     this.bot.on('text', wrap(ctx => this.text(ctx)));
   }
@@ -414,7 +421,7 @@ class SolanaInterface {
     }
   }
   async help(ctx) {
-    return this.reply(ctx, `<b>How to Play</b>\n\n1. Type /flip in a group.\n2. Open the bot. ${this.multiChain ? 'Choose a network and token' : 'Choose a token'}, then enter an amount.\n3. Send the payment. Tap Check Deposit once.\n4. A player taps Accept Challenge and pays the same amount.\n\nThe winner gets 90% of the total. If the game ends before the flip, recorded payments are returned to the wallets that sent them.\n\nIf you send too much, the extra is returned. Use /wallet to set or change your wallet addresses.`, [[button('🏠 Home', 's:home')]]);
+    return this.reply(ctx, helpText(this.multiChain), [[button('🏠 Home', 's:home')]]);
   }
   async fees(ctx) {
     const fees = this.service.feeService;
@@ -737,4 +744,4 @@ class SolanaInterface {
     } finally { this.rendering = false; }
   }
 }
-module.exports = { SolanaInterface, escape, paymentURI, networkName };
+module.exports = { SolanaInterface, escape, paymentURI, networkName, registerHelpCommand };

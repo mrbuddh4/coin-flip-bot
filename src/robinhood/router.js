@@ -1,5 +1,5 @@
 const { randomUUID } = require('node:crypto');
-const { SolanaInterface } = require('../solana/interface');
+const { SolanaInterface, registerHelpCommand } = require('../solana/interface');
 const { PrivateScreen } = require('../solana/screen');
 const { ChallengeBusyError } = require('../solana/errors');
 // One Telegram poller and one navigation screen. Wallets, tokens and financial
@@ -79,7 +79,8 @@ function createRouter(bot, entries) {
     if (ctx.chat.type === 'private') { ctx.solNewScreen = true; return choose(ctx); }
   });
   bot.command('flip', groupFlip);
-  for (const command of ['wallet', 'stats', 'leaderboard', 'shame', 'wallofshame', 'help']) bot.command(command, ctx => dispatch(ctx, command));
+  registerHelpCommand(bot, true);
+  for (const command of ['wallet', 'stats', 'leaderboard', 'shame', 'wallofshame']) bot.command(command, ctx => dispatch(ctx, command));
   bot.action(/^net:/, async ctx => screens.serial(ctx.from.id, async () => {
     if (!await screens.valid(ctx)) return;
     await ctx.answerCbQuery().catch(() => {});
