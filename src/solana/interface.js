@@ -54,7 +54,7 @@ class SolanaInterface {
             return;
           }
           const current = ctx.chat?.type === 'private' && (await this.store.profile(ctx.from.id)).privateScreen;
-          await this.reply(ctx, 'That action could not be completed. Check the current game or use /start to reopen the menu. Your existing deposits and payout records are preserved.' + (current ? '\n\n' + current.text.replace(/^That action could not be completed[\s\S]*?\n\n/, '') : ''), current ? current.rows.map(row => row.map(b => b.callback_data ? { ...b, callback_data: b.callback_data.split('|')[0] } : b)) : []);
+          await this.reply(ctx, 'Could not open this screen. Try again or use /start. If you already paid, do not send again.' + (current ? '\n\n' + current.text.replace(/^Could not open this screen[\s\S]*?\n\n/, '') : ''), current ? current.rows.map(row => row.map(b => b.callback_data ? { ...b, callback_data: b.callback_data.split('|')[0] } : b)) : []);
         }
         // Clear consumed commands/inputs only after the replacement screen is
         // acknowledged. Receipts and other users' group messages stay intact.
@@ -83,7 +83,7 @@ class SolanaInterface {
     }
     if (ctx.chat?.type !== 'private') return ctx.reply(text, keyboard(rows));
     if (!rows.flat().some(b => ['s:home', 'r:home'].includes(b.callback_data))) rows = [...rows, [button('🏠 Home', this.service.chain.key === 'robinhood' ? 'r:home' : 's:home')]];
-    if (this.multiChain) rows.push([button('🌐 Change Network', 'net:choose')]);
+    if (this.multiChain) rows.push([button('Change Network', 'net:choose')]);
     ctx.solChainKey = this.service.chain.key || 'solana';
     return this.screens.show(ctx, text, rows);
   }
@@ -109,7 +109,7 @@ class SolanaInterface {
   async private(ctx) {
     if (ctx.chat?.type === 'private') return true;
     const me = await this.me();
-    await this.reply(ctx, 'Open the bot privately to manage your wallet and account.', [[{ text: 'Open Bot', url: `https://t.me/${me.username}` }]]);
+    await this.reply(ctx, 'Tap Open Bot to set up your wallet.', [[{ text: 'Open Bot', url: `https://t.me/${me.username}` }]]);
     return false;
   }
   async start(ctx) {
@@ -131,9 +131,9 @@ class SolanaInterface {
     await this.store.clearSession(ctx.from.id);
     const profile = await this.store.profile(ctx.from.id);
     const active = (await this.store.history(ctx.from.id, 20)).filter(g => g.status === 'OPEN' || (g.status === 'SETTLED' && !g.ui?.terminal)).slice(0, 5);
-    return this.reply(ctx, `🏠 <b>Coin Flip Dashboard</b>\n${escape(networkName(this.service.chain))}\n\n` +
+    return this.reply(ctx, `🏠 <b>Coin Flip</b>\n${escape(networkName(this.service.chain))}\n\n` +
       `Sending wallet: ${profile.wallet ? `<code>${escape(profile.wallet)}</code>` : 'Not set'}\n` +
-      `Receive wallet: ${profile.receiveWallet ? `<code>${escape(profile.receiveWallet)}</code>` : 'Not set'}\n\nUse /flip in your group to start a challenge.`, [
+      `Receive wallet: ${profile.receiveWallet ? `<code>${escape(profile.receiveWallet)}</code>` : 'Not set'}\n\nTo start a game, type /flip in a group.`, [
       ...active.map(g => [button(`Resume ${fromUnits(g.wager, g.token.decimals)} ${g.token.symbol}`, `s:status:${g.id}`)]),
       [button('💳 Wallets', 's:wallets'), button('📊 My Stats', 's:stats')],
       [button('🪙 Start Flip', 's:flip'), button('💰 Profit Share', 's:fees')],
@@ -143,8 +143,8 @@ class SolanaInterface {
   async wallets(ctx) {
     if (!await this.private(ctx)) return;
     const profile = await this.store.profile(ctx.from.id);
-    return this.reply(ctx, `<b>Your Solana Wallets</b>\n\nSending: <code>${escape(profile.wallet || 'Not set')}</code>\nReceiving: <code>${escape(profile.receiveWallet || 'Not set')}</code>\n\nOnly public addresses are needed. Never send a key or seed phrase. Changes apply to future games. Refunds return to the actual sending wallet.`, [
-      [button('Set Sending Wallet', 's:wallet:wallet')], [button('Set Receive Wallet', 's:wallet:receiveWallet')], [button('🏠 Home', 's:home')],
+    return this.reply(ctx, `<b>Your Solana Wallets</b>\n\nSending: <code>${escape(profile.wallet || 'Not set')}</code>\nReceiving: <code>${escape(profile.receiveWallet || 'Not set')}</code>\n\nSend: the wallet you pay from.\nReceive: the wallet for your prize.\nRefunds go back to the wallet that paid.\n\nPaste public addresses only. Never share a private key or recovery words. Changes apply to new games.`, [
+      [button('Set Sending Wallet', 's:wallet:wallet')], [button('Set Prize Wallet', 's:wallet:receiveWallet')], [button('🏠 Home', 's:home')],
     ]);
   }
   async begin(ctx, state) {
@@ -152,19 +152,19 @@ class SolanaInterface {
     if (!profile.wallet || !profile.receiveWallet) {
       const field = !profile.wallet ? 'wallet' : 'receiveWallet';
       await this.store.setSession(ctx.from.id, { kind: 'wallet', field, resume: state });
-      return this.reply(ctx, `Send your public Solana ${field === 'wallet' ? 'sending' : 'receiving'} wallet address to continue.`, field === 'receiveWallet' ? [[button('Use Sending Wallet', 's:wallet:same')]] : []);
+      return this.reply(ctx, `Paste your public Solana wallet address. This wallet is for ${field === 'wallet' ? 'sending payments' : 'receiving prizes'}.`, field === 'receiveWallet' ? [[button('Use Sending Wallet', 's:wallet:same')]] : []);
     }
     if (state.kind === 'join') return this.reviewJoin(ctx, state.gameId, true);
     return this.selectTokens(ctx, state);
   }
   async flip(ctx) {
-    if (ctx.chat.type === 'private') return this.reply(ctx, 'Use /flip in the group where you want to challenge another player. I will send you a private token and wager menu.', [[button('🏠 Home', 's:home')]]);
+    if (ctx.chat.type === 'private') return this.reply(ctx, 'Type /flip in the group where you want to play.', [[button('🏠 Home', 's:home')]]);
     if (await this.store.activeGroup(ctx.chat.id)) throw new ChallengeBusyError();
     const draftId = randomUUID();
     await this.store.draft(draftId, ctx.from.id, ctx.chat.id);
     const me = await this.me();
-    const text = `🪙 <b>Start a Coin Flip</b>\n\n${escape(ctx.from.first_name || 'Player')}, choose your token and wager privately.\n${escape(networkName(this.service.chain))}`;
-    const sent = await this.reply(ctx, text, [[{ text: 'Start in DM', url: `https://t.me/${me.username}?start=solcreate_${draftId}` }]]);
+    const text = `🪙 <b>Start a Coin Flip</b>\n\n${escape(ctx.from.first_name || 'Player')}, tap below to set up your game.\n${escape(networkName(this.service.chain))}`;
+    const sent = await this.reply(ctx, text, [[{ text: 'Open Bot', url: `https://t.me/${me.username}?start=solcreate_${draftId}` }]]);
     await this.store.draftMessage(draftId, sent.message_id);
     return sent;
   }
@@ -182,8 +182,8 @@ class SolanaInterface {
     if (page > 0) pages.push(button('Previous', `s:page:${page - 1}:${data.nonce}`));
     if ((page + 1) * 20 < tokens.length) pages.push(button('Next', `s:page:${page + 1}:${data.nonce}`));
     if (pages.length) rows.push(pages);
-    rows.push([button('🔍 Enter Contract Address', `s:custom:${data.nonce}`)], [button('🏠 Home', 's:home')]);
-    return this.reply(ctx, `<b>${state.kind === 'favorites' ? 'My Tokens' : 'Step 1 of 3: Select a Token'}</b>\n${escape(networkName(this.service.chain))}\n\nFeatured tokens are included for everyone. Custom assets are identified by their exact mint address.`, rows);
+    rows.push([button(this.service.chain.key === 'robinhood' ? 'Paste Contract Address' : 'Paste Token Address', `s:custom:${data.nonce}`)], [button('🏠 Home', 's:home')]);
+    return this.reply(ctx, `<b>${state.kind === 'favorites' ? 'My Tokens' : '1. Choose a Token'}</b>\n${escape(networkName(this.service.chain))}\n\nTap a token below.`, rows);
   }
   async chooseToken(ctx, state, mint) {
     const token = await this.service.chain.tokenInfo(mint);
@@ -192,7 +192,7 @@ class SolanaInterface {
       return this.selectTokens(ctx);
     }
     await this.store.setSession(ctx.from.id, { ...state, token, step: 'amount' });
-    return this.reply(ctx, `<b>Step 2 of 3: Wager Amount</b>\n\nToken: ${escape(token.symbol)}\nMint: <code>${escape(token.address)}</code>\n\nType the number of token units, not a dollar value, that you want each player to wager here in this chat, for example <code>0.01</code>. Use the full available precision; if your wallet rounds the displayed balance, choose a slightly lower wager. Keep some SOL for network fees. The next screen will show the deposit address and transfer instructions. Winner receives 90% of the pool.`, [[button('‹ Change Token', 's:back')], [button('🏠 Home', 's:home')]]);
+    return this.reply(ctx, `<b>2. Wager Amount</b>\nToken: <b>${escape(token.symbol)}</b>\n\nType how many tokens each player pays. Example: <code>0.01</code>.\nKeep some ${this.service.chain.key === 'robinhood' ? 'ETH' : 'SOL'} for network fees.`, [[button('Change Token', 's:back')], [button('🏠 Home', 's:home')]]);
   }
   async reviewJoin(ctx, id, walletsReady = false) {
     const game = await this.store.get(id);
@@ -200,11 +200,11 @@ class SolanaInterface {
       if (game.challenger.userId === String(ctx.from.id)) return this.depositMessage(ctx, game);
       throw new ChallengeTakenError();
     }
-    if (game.status !== 'OPEN' || !game.creator.deposit || (game.interfaceVersion >= 2 && !game.ui?.publishRequested) || game.challenger || this.service.now() >= game.expiresAt || game.creator.userId === String(ctx.from.id)) return this.reply(ctx, 'This challenge is unavailable, expired or your own challenge.');
+    if (game.status !== 'OPEN' || !game.creator.deposit || (game.interfaceVersion >= 2 && !game.ui?.publishRequested) || game.challenger || this.service.now() >= game.expiresAt || game.creator.userId === String(ctx.from.id)) return this.reply(ctx, 'You cannot join this game. It may be closed or belong to you.');
     if (!walletsReady) return this.begin(ctx, { kind: 'join', gameId: id });
     await this.store.setSession(ctx.from.id, { kind: 'join', gameId: id, step: 'confirm', nonce: nonce() });
     const session = await this.store.session(ctx.from.id);
-    return this.reply(ctx, `<b>Review Challenge</b>\n\nCreator: ${mention(game.creator)}\nEach player wagers: <b>${summary(game)}</b>\nWinner receives 90% of the pool.\n${escape(networkName(this.service.chain))}`, [[button('✅ Accept', `s:accept:${session.nonce}`), button('❌ Decline', 's:home')]]);
+    return this.reply(ctx, `<b>Review Challenge</b>\n\nCreator: ${mention(game.creator)}\nEach player pays: <b>${summary(game)}</b>\nWinner gets 90% of the total.\n${escape(networkName(this.service.chain))}`, [[button('✅ Accept', `s:accept:${session.nonce}`), button('❌ Decline', 's:home')]]);
   }
   async depositMessage(ctx, game) {
     ctx.solGameId = game.id; ctx.solView = 'deposit';
@@ -216,30 +216,34 @@ class SolanaInterface {
     if (this.service.chain.key === 'robinhood') return this.robinhoodDeposit(ctx, game, player, checking);
     const role = player.userId === game.creator.userId ? 'creator' : 'challenger';
     const rows = [];
-    rows.push([{ text: '📋 Copy Deposit Address', copy_text: { text: game.depositAddress } }]);
-    rows.push([{ text: '📋 Copy Exact Amount', copy_text: { text: fromUnits(remaining(game, player), game.token.decimals) } }, { text: '📋 Copy Game Memo', copy_text: { text: player.memo } }]);
-    if (/^https:\/\//.test(base) && player.payToken) rows.push([{ text: '💳 Open Deposit', url: `${base.replace(/\/$/, '')}/pay/${game.id}/${role}/${player.payToken}` }]);
+    rows.push([{ text: 'Copy Address', copy_text: { text: game.depositAddress } }]);
+    rows.push([{ text: 'Copy Amount', copy_text: { text: fromUnits(remaining(game, player), game.token.decimals) } }, { text: 'Copy Memo', copy_text: { text: player.memo } }]);
+    if (/^https:\/\//.test(base) && player.payToken) rows.push([{ text: 'Open Wallet Link', url: `${base.replace(/\/$/, '')}/pay/${game.id}/${role}/${player.payToken}` }]);
+    else rows.push([{ text: 'Copy Wallet Link', copy_text: { text: paymentURI(game, player) } }]);
     if (!checking) rows.push([button('✅ Check Deposit', `s:check:${game.id}`)]);
-    rows.push([button(checking ? '‹ Checking Deposit' : 'Game Status', `s:status:${game.id}`)]);
+    rows.push([button('Game Status', `s:status:${game.id}`)]);
     if (role === 'creator') rows.push([button('Cancel Challenge', `s:cancel:${game.id}`)]);
-    return this.reply(ctx, `<b>Step 3 of 3: Transfer Your Wager</b>\n${escape(networkName(this.service.chain))}\n\nWager: <b>${summary(game)}</b>\n${escape(progress(game, player))}\nFrom: <code>${escape(player.wallet)}</code>\nTo: <code>${escape(game.depositAddress)}</code>\nMint: <code>${escape(game.token.address)}</code>\nGame memo (optional for a unique matching transfer): <code>${escape(player.memo)}</code>\nWinnings go to: <code>${escape(player.receiveWallet || player.wallet)}</code>\n\n1. Copy the deposit address and exact amount above.\n2. Transfer from your registered sending wallet. Including the game memo helps identify the payment if requests overlap.\n3. ${checking ? 'Automatic deposit checking is active. No further tap is needed.' : 'Return here and tap Check Deposit once.'}\n\nThis screen updates automatically. Final results and refunds include short transaction links in the originating group. ${role === 'creator' ? 'Once your deposit is confirmed, the challenge is posted to the group where you started /flip.' : 'Once both deposits are confirmed, the game resolves.'} A plain transfer is matched only when the signing wallet, exact token and transaction time identify one request. If requests overlap, include the game memo or use Open Deposit.\n\nPayment URI:\n<code>${escape(paymentURI(game, player))}</code>`, rows);
+    return this.reply(ctx, `<b>3. Send Your Payment</b>\nNetwork: <b>${escape(networkName(this.service.chain))}</b>\n\n${escape(progress(game, player))}\n\n<b>From:</b> <code>${escape(player.wallet)}</code>\n<b>To:</b> <code>${escape(game.depositAddress)}</code>\n${game.token.address === 'NATIVE' ? '' : `Token address: <code>${escape(game.token.address)}</code>\n`}Memo: <code>${escape(player.memo)}</code>\n\nSend the remaining amount from the wallet above. Add the memo if you have more than one open payment.\n${checking ? 'We are checking your payment. Do not send it again.' : 'After you send it, tap Check Deposit once.'}\n\nPrizes go to: <code>${escape(player.receiveWallet || player.wallet)}</code>`, rows);
   }
   async robinhoodDeposit(ctx, game, player, checking) {
     const rows = [
-      [{ text: '📋 Copy Deposit Address', copy_text: { text: game.depositAddress } }],
-      [{ text: '📋 Copy Remaining Amount', copy_text: { text: fromUnits(remaining(game, player), game.token.decimals) } }],
+      [{ text: 'Copy Address', copy_text: { text: game.depositAddress } }],
+      [{ text: 'Copy Amount', copy_text: { text: fromUnits(remaining(game, player), game.token.decimals) } }],
       ...(!checking ? [[button('✅ Check Deposit', `s:check:${game.id}`)]] : []),
       [button('Game Status', `s:status:${game.id}`)],
     ];
     if (player.userId === game.creator.userId) rows.push([button('Cancel Challenge', `s:cancel:${game.id}`)]);
-    return this.reply(ctx, `<b>Transfer Your Wager</b>\nRobinhood Chain mainnet (4663)\n\nWager: <b>${summary(game)}</b>\n${escape(progress(game, player))}\nFrom: <code>${escape(player.wallet)}</code>\nTo: <code>${escape(game.depositAddress)}</code>\nAsset: <code>${escape(game.token.address)}</code>\nWinnings to: <code>${escape(player.receiveWallet || player.wallet)}</code>\n\nSend token units, not dollars, on Robinhood Chain. Use a direct transfer from your registered wallet. No memo, swap or bridge. Keep separate ETH for gas.\n\n${checking ? 'Automatic checking is active.' : 'After sending, tap Check Deposit once.'} ${this.service.chain.confirmationMode === 'l2' ? 'The bot waits for ' + this.service.chain.confirmationBlocks + ' L2 blocks, usually about five seconds. These confirmations can be reorganized before Ethereum finality; this is a fast confirmation policy. The payment window is three minutes.' : 'Ethereum-finalized confirmation can take about 15–25 minutes; the payment window is 30 minutes.'} This screen updates automatically. Partial payments can be topped up before the deadline; excess is refunded.\n\nWrong networks and nonstandard taxed or rebasing tokens cannot be credited automatically.`, rows);
+    const timing = this.service.chain.confirmationMode === 'l2'
+      ? 'Fast confirmation usually takes about 5 seconds. It can change before Ethereum confirms it.'
+      : 'Confirmation usually takes 15 to 25 minutes.';
+    return this.reply(ctx, `<b>Send Your Payment</b>\nNetwork: <b>Robinhood Chain (4663)</b>\n\n${escape(progress(game, player))}\n\n<b>From:</b> <code>${escape(player.wallet)}</code>\n<b>To:</b> <code>${escape(game.depositAddress)}</code>\n${game.token.address === 'NATIVE' ? '' : `Token contract: <code>${escape(game.token.address)}</code>\n`}\nSend the remaining amount directly. Do not swap or bridge. Keep ETH for network fees.\n${checking ? 'We are checking your payment. Do not send it again.' : 'After you send it, tap Check Deposit once.'}\n\n${timing}\n\nPrizes go to: <code>${escape(player.receiveWallet || player.wallet)}</code>`, rows);
   }
   async checkingDeposit(ctx, game) {
     ctx.solGameId = game.id; ctx.solView = 'checking';
     ctx.solGameStateKey = JSON.stringify([game.status, game.ui?.publishRequested, game.challenger?.userId, game.creator.deposit, game.challenger?.deposit, game.creator.funding, game.challenger?.funding, resultVisible(game), await this.store.payments(game.id)]);
     const rows = [[button('Deposit Details', `s:deposit:${game.id}`)]];
     if (game.creator.userId === String(ctx.from.id)) rows.push([button('Cancel Challenge', `s:cancel:${game.id}`)]);
-    return this.reply(ctx, `<b>⏳ Checking your deposit…</b>\n${summary(game)}\n\n${escape(progress(game, this.service.member(game, ctx.from.id)))}\n\nWe’ll confirm here automatically once your transfers are matched and finalized.${this.service.chain.key === 'robinhood' ? (this.service.chain.confirmationMode === 'l2' ? ' Robinhood fast L2 confirmations are enabled; you do not need to resend.' : ' Robinhood finality can take 15–25 minutes; you do not need to resend.') : ''} Send only the remaining amount; checking stays active. No need to tap again. You can leave this screen and return through your dashboard.\n\n${game.creator.userId === String(ctx.from.id) ? 'Your funded challenge will be posted to the group automatically.' : 'The flip starts once both deposits are confirmed.'}`, rows);
+    return this.reply(ctx, `<b>Checking Your Payment</b>\n\n${escape(progress(game, this.service.member(game, ctx.from.id)))}\n\nNo need to tap again. Do not send the same payment twice. If we confirm part of it, send only the amount still due.\n${game.creator.userId === String(ctx.from.id) ? 'After confirmation, we will post your challenge in the group.' : 'The coin flip starts when both payments are confirmed.'}`, rows);
   }
   async confirmDeposit(ctx, id) {
     // Persist intent before scanning: a later finalized receipt or a restart must
@@ -291,12 +295,12 @@ class SolanaInterface {
     const revealed = resultVisible(game), flipping = game.status === 'SETTLED' && !revealed;
     const player = this.service.member(game, ctx.from.id);
     if (game.status === 'OPEN' && !player.deposit && game.ui?.depositChecks?.[String(ctx.from.id)]) return this.checkingDeposit(ctx, game);
-    const next = game.status === 'OPEN' && !player.deposit ? [[button('💳 Deposit Instructions', `s:deposit:${id}`)]] : [];
-    if (game.status === 'OPEN' && player.userId === game.creator.userId && player.deposit && !game.ui?.publishRequested) next.push([button('Post Funded Challenge', `s:check:${id}`)]);
-    const waiting = game.status !== 'OPEN' ? '' : !player.deposit ? 'Next: open Deposit Instructions and transfer your wager.' : !game.ui?.publishRequested ? 'Deposit recorded. Tap Post Funded Challenge to open it to the group.' : !game.challenger ? 'Your deposit is recorded. Waiting for an opponent in the originating group.' : 'Your deposit is recorded. Waiting for the other player’s deposit.';
+    const next = game.status === 'OPEN' && !player.deposit ? [[button('Pay for This Game', `s:deposit:${id}`)]] : [];
+    if (game.status === 'OPEN' && player.userId === game.creator.userId && player.deposit && !game.ui?.publishRequested) next.push([button('Post Challenge', `s:check:${id}`)]);
+    const waiting = game.status !== 'OPEN' ? '' : !player.deposit ? 'Tap Pay for This Game to see where to send your tokens.' : !game.ui?.publishRequested ? 'Payment received. Tap Post Challenge to let someone join.' : !game.challenger ? 'Payment received. Waiting for someone to join.' : 'Payment received. Waiting for the other player to pay.';
     const winner = revealed && [game.creator, game.challenger].find(p => p?.userId === game.winnerId);
     const loser = winner && [game.creator, game.challenger].find(p => p?.userId !== game.winnerId);
-    return this.reply(ctx, `<b>Game Status</b>\n${summary(game)}\nGame: <code>${escape(game.id)}</code>\nState: ${flipping ? 'FLIPPING' : escape(game.status)}\nCreator funded: ${Boolean(game.creator.deposit)}\nChallenger funded: ${Boolean(game.challenger?.deposit)}\n\n${player.deposit ? '✅ Your deposit is confirmed.\n' : ''}${escape(waiting)}\n` + (winner ? `Winner: ${mention(winner)}\nLoser: ${mention(loser)}\n` : '') + (flipping ? 'Both deposits are recorded. The flip video plays before the result and payment details are revealed.' : compactPayments(game, payments, signature => this.explorer(signature))), [...next, [button('Refresh', `s:status:${id}`)], [button('🏠 Home', 's:home')]]);
+    return this.reply(ctx, `<b>Game Status</b>\n${summary(game)}\nGame: <code>${escape(game.id)}</code>\nState: ${flipping ? 'FLIPPING' : escape(game.status)}\nCreator paid: ${game.creator.deposit ? 'Yes' : 'No'}\nChallenger paid: ${game.challenger?.deposit ? 'Yes' : 'No'}\n\n${player.deposit ? '✅ Your deposit is confirmed.\n' : ''}${escape(waiting)}\n` + (winner ? `Winner: ${mention(winner)}\nLoser: ${mention(loser)}\n` : '') + (flipping ? 'Both players paid. The result appears after the coin flip.' : compactPayments(game, payments, signature => this.explorer(signature))), [...next, [button('Refresh', `s:status:${id}`)], [button('🏠 Home', 's:home')]]);
   }
   explorer(signature) { if (this.service.chain.explorer) return this.service.chain.explorer(signature); return `https://explorer.solana.com/tx/${signature}${this.service.chain.env.SOLANA_CLUSTER === 'mainnet-beta' ? '' : '?cluster=devnet'}`; }
   async action(ctx) {
@@ -314,7 +318,7 @@ class SolanaInterface {
       }
       if (!['wallet', 'receiveWallet'].includes(arg)) throw new Error('Invalid wallet field');
       await this.store.setSession(ctx.from.id, { kind: 'wallet', field: arg });
-      return this.reply(ctx, `Send your public Solana ${arg === 'wallet' ? 'sending' : 'receiving'} wallet address.`);
+      return this.reply(ctx, `Paste your public Solana wallet address. This wallet is for ${arg === 'wallet' ? 'sending payments' : 'receiving prizes'}.`);
     }
     if (action === 'deposit') return this.depositMessage(ctx, await this.store.get(arg));
     if (action === 'back') {
@@ -327,7 +331,7 @@ class SolanaInterface {
     if (action === 'cancel') {
       const game = await this.store.get(arg);
       if (game.creator.userId !== String(ctx.from.id)) throw new Error('Only the creator can cancel');
-      return this.reply(ctx, `<b>Cancel this challenge?</b>\n${summary(game)} each. Recorded deposits will be queued for full refund. A completed flip cannot be cancelled.`, [[button('Yes, Cancel Challenge', `s:cancelok:${arg}`)], [button('Keep Challenge', `s:status:${arg}`)]]);
+      return this.reply(ctx, `<b>Cancel this challenge?</b>\n${summary(game)} each. We will return recorded payments. You cannot cancel after the flip.`, [[button('Yes, Cancel Challenge', `s:cancelok:${arg}`)], [button('Keep Challenge', `s:status:${arg}`)]]);
     }
     if (action === 'cancelok') {
       const game = await this.store.get(arg);
@@ -352,7 +356,7 @@ class SolanaInterface {
     if (action === 'custom') {
       if (session.nonce !== arg || session.step !== 'token') throw new Error('Stale custom prompt');
       await this.store.setSession(ctx.from.id, { ...session, step: 'custom' });
-      return this.reply(ctx, 'Send the exact Solana token mint address. It will be checked on the selected network.', [[button('‹ Back to Tokens', 's:back')]]);
+      return this.reply(ctx, `Paste the ${this.service.chain.key === 'robinhood' ? 'Robinhood token contract address' : 'Solana token address (also called the mint address)'}.`, [[button('‹ Back to Tokens', 's:back')]]);
     }
     if (action === 'accept') {
       if (session.nonce !== arg || session.kind !== 'join' || session.step !== 'confirm') throw new Error('Stale accept');
@@ -401,7 +405,7 @@ class SolanaInterface {
     }
     if (state.kind === 'create' && state.step === 'amount') {
       try { toUnits(text, state.token.decimals, this.service.chain.maximumAmount); }
-      catch (_) { return this.reply(ctx, 'Enter a positive amount such as 0.01 (or .01), using no more decimal places than this token supports.'); }
+      catch (_) { return this.reply(ctx, 'Enter a number above 0, like 0.01. Use a dot for decimals.'); }
       const draft = await this.store.draft(state.draftId, ctx.from.id), profile = await this.store.profile(ctx.from.id);
       const game = await this.service.create({ userId: ctx.from.id, chatId: draft.chatId, wallet: profile.wallet, receiveWallet: profile.receiveWallet, name: profile.name, mint: state.token.address, amount: text, gameId: draft.id, interfaceVersion: 2 });
       await this.store.clearSession(ctx.from.id);
@@ -410,7 +414,7 @@ class SolanaInterface {
     }
   }
   async help(ctx) {
-    return this.reply(ctx, `<b>How to Play</b>\n\n1. Set sending and receiving wallets using /wallet.\n2. Use /flip in a group and choose a token and amount privately.\n3. Type the wager amount in chat, then copy the deposit address from the transfer screen. Transfer the wager from your registered wallet and tap Check Deposit once. The funded challenge is then posted to the originating group.\n4. Another player reviews and accepts the challenge, then deposits.\n5. The coin animation plays, the result is announced, and the winner receives 90% of the pool automatically.\n\nCancelled and expired games refund recorded deposits to their sending wallets. The result card updates automatically with short Prize, Burn and Holder fee links. Cancelled or expired games show refund links on their card. Pending or uncertain payments remain visible in Game Status.\n\n${escape(networkName(this.service.chain))}`, [[button('🏠 Home', 's:home')]]);
+    return this.reply(ctx, `<b>How to Play</b>\n\n1. Type /flip in a group.\n2. Open the bot. ${this.multiChain ? 'Choose a network and token' : 'Choose a token'}, then enter an amount.\n3. Send the payment. Tap Check Deposit once.\n4. A player taps Accept Challenge and pays the same amount.\n\nThe winner gets 90% of the total. If the game ends before the flip, recorded payments are returned to the wallets that sent them.\n\nIf you send too much, the extra is returned. Use /wallet to set or change your wallet addresses.`, [[button('🏠 Home', 's:home')]]);
   }
   async fees(ctx) {
     const fees = this.service.feeService;
@@ -495,7 +499,7 @@ class SolanaInterface {
         try {
           if (!fs.existsSync(video)) throw new Error('Animation file missing');
           const me = await this.me();
-          const mediaId = `coinflip-fast-v2-video:${me.id || me.username}`;
+          const mediaId = `coinflip-fast-v1-video:${me.id || me.username}`;
           const cached = await this.store.media(mediaId);
           // The clock starts AFTER Telegram acknowledges the uploaded/cached
           // video, never when an upload merely begins.
@@ -633,7 +637,7 @@ class SolanaInterface {
           if (!game.creator.deposit) text += '\nWaiting for creator deposit.';
           else if (!game.challenger && this.service.now() >= game.expiresAt) text += '\nChallenge expired. Closing and processing refunds…';
           else if (!game.challenger) {
-            text += '\nCreator funded. Awaiting a challenger.';
+            text += '\nCreator paid. Tap Accept Challenge to join.';
             rows.push([{ text: 'Accept Challenge', url: `https://t.me/${me.username}?start=${this.service.chain.key === 'robinhood' ? 'rhjoin_' : 'soljoin_'}${game.id}` }]);
           } else text += `\nChallenger: ${mention(game.challenger)}\nWaiting for challenger deposit.`;
         } else if (game.status === 'CANCELLED') {

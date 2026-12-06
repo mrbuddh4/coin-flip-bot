@@ -273,7 +273,7 @@ integration('Solana durable ledger on real PostgreSQL', () => {
     expect(game.wager).toBe('100000000');
     expect(bot.telegram.sendMessage).not.toHaveBeenCalled();
     const stale = await callback(bot, '1', `s:token:1:${select.nonce}`);
-    expect((await store.profile('1')).privateScreen.text).toContain('could not be completed');
+    expect((await store.profile('1')).privateScreen.text).toContain('Could not open this screen');
     await service.deposit({ id: game.id, userId: '1', signature: 'sid-creator' });
     await ui.render();
     expect(bot.telegram.sendMessage).not.toHaveBeenCalled();
@@ -286,7 +286,7 @@ integration('Solana durable ledger on real PostgreSQL', () => {
     const join = await store.session('2');
     expect(join.kind).toBe('join');
     const accepted = await callback(bot, '2', `s:accept:${join.nonce}`);
-    expect((await store.profile('2')).privateScreen.text).toContain('Game memo');
+    expect((await store.profile('2')).privateScreen.text).toContain('Memo:');
     expect((await store.profile('2')).privateScreen.rows.flat().find(b => b.url).url).toContain('/pay/');
     expect((await store.profile('2')).privateScreen.rows.flat().find(b => b.copy_text?.text === game.depositAddress)).toBeDefined();
     scanner.tick.mockImplementationOnce(() => service.deposit({ id: game.id, userId: '2', signature: 'sid-challenger' }));
@@ -339,7 +339,7 @@ integration('Solana durable ledger on real PostgreSQL', () => {
     await callback(bot, '3', 's:check:' + game.id);
     expect(scanner.confirm).not.toHaveBeenCalled();
     const pending = await callback(bot, '1', 's:check:' + game.id);
-    expect((await store.profile('1')).privateScreen.text).toContain('Checking your deposit');
+    expect((await store.profile('1')).privateScreen.text).toContain('Checking Your Payment');
     await Promise.all(ui.depositCheckJobs.values());
     expect((await store.get(game.id)).ui.publishRequested).toBeUndefined();
     expect(bot.telegram.sendMessage).not.toHaveBeenCalled();
@@ -401,9 +401,9 @@ integration('Solana durable ledger on real PostgreSQL', () => {
     expect((await store.profile('1')).privateScreen.text).toContain('CANCELLED');
     await callback(bot, '1', 's:home');
     await callback(bot, '2', 's:home');
-    expect((await store.profile('2')).privateScreen.text).toContain('Dashboard');
+    expect((await store.profile('2')).privateScreen.text).toContain('<b>Coin Flip</b>');
     release(); await Promise.all(ui.depositCheckJobs.values());
-    expect((await store.profile('1')).privateScreen.text).toContain('Dashboard');
+    expect((await store.profile('1')).privateScreen.text).toContain('<b>Coin Flip</b>');
     expect((await store.get(game.id)).status).toBe('CANCELLED');
     expect(await store.payments(game.id)).toHaveLength(0);
     expect(ui.depositCheckJobs.size).toBe(0);
@@ -415,7 +415,7 @@ integration('Solana durable ledger on real PostgreSQL', () => {
     const ui = new SolanaInterface(bot, service, scanner); ui.register();
     await callback(bot, '1', 's:check:' + game.id);
     await Promise.all(ui.depositCheckJobs.values());
-    expect((await store.profile('1')).privateScreen.text).toContain('Checking your deposit');
+    expect((await store.profile('1')).privateScreen.text).toContain('Checking Your Payment');
     await ui.depositMessage(context('1'), await store.get(game.id));
     expect((await store.profile('1')).privateScreen.rows.flat().some(b => /s:check:/.test(b.callback_data))).toBe(false);
     await ui.status(context('1'), game.id);
@@ -425,7 +425,7 @@ integration('Solana durable ledger on real PostgreSQL', () => {
     const restarted = new SolanaInterface(bot, service, {});
     await restarted.render(); await restarted.refreshPrivateScreens();
     expect((await store.get(game.id)).ui.publishRequested).toBe(true);
-    expect((await store.profile('1')).privateScreen.text).toContain('Dashboard');
+    expect((await store.profile('1')).privateScreen.text).toContain('<b>Coin Flip</b>');
     await restarted.status(context('1'), game.id);
     expect((await store.profile('1')).privateScreen.text).toContain('Your deposit is confirmed');
     expect(bot.telegram.sendVideo).toHaveBeenCalledTimes(1);
@@ -471,7 +471,7 @@ integration('Solana durable ledger on real PostgreSQL', () => {
     await callback(bot, '1', 's:tokens');
     const state = await store.session('1');
     const other = await callback(bot, '2', `s:remove:2:${state.nonce}`);
-    expect((await store.profile('2')).privateScreen.text).toContain('could not be completed');
+    expect((await store.profile('2')).privateScreen.text).toContain('Could not open this screen');
     expect(await store.tokens('1')).toHaveLength(1);
     await callback(bot, '1', `s:remove:2:${state.nonce}`);
     expect(await store.tokens('1')).toHaveLength(0);

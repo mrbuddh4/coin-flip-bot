@@ -47,7 +47,7 @@ function createRouter(bot, entries) {
   async function choose(ctx) {
     const previous = await selected(ctx);
     ctx.solChainKey = previous;
-    return screens.show(ctx, '<b>Choose a Network</b>\n\nSolana and Robinhood Chain have separate wallets, tokens and balances. Both include their own SID. Robinhood also includes native ETH.', [[{ text: 'Solana', callback_data: 'net:solana' }, { text: 'Robinhood Chain', callback_data: 'net:robinhood' }]]);
+    return screens.show(ctx, '<b>Choose a Network</b>\n\nChoose the network your tokens are on. Solana SID and Robinhood SID are separate.', [[{ text: 'Solana', callback_data: 'net:solana' }, { text: 'Robinhood Chain', callback_data: 'net:robinhood' }]]);
   }
   async function groupFlip(ctx) {
     if (ctx.chat.type === 'private') return dispatch(ctx, 'flip');
@@ -59,7 +59,7 @@ function createRouter(bot, entries) {
       const prefix = key === 'solana' ? 'solcreate_' : 'rhcreate_';
       rows.push([{ text: key === 'solana' ? 'Solana' : 'Robinhood Chain', url: `https://t.me/${bot.botInfo.username}?start=${prefix}${id}`, draftId: id, key }]);
     }
-    const sent = await ctx.reply('🪙 Start a Coin Flip\nChoose the network, then select your token and wager privately.', { reply_markup: { inline_keyboard: rows.map(row => row.map(({ draftId, key, ...b }) => b)) } });
+    const sent = await ctx.reply('🪙 Start a Coin Flip\nTap the network you want to play on.', { reply_markup: { inline_keyboard: rows.map(row => row.map(({ draftId, key, ...b }) => b)) } });
     // Shared invitation belongs to the Solana draft; the RH draft keeps no
     // pointer, preventing an unchosen expired draft from deleting a live card.
     await root.draftMessage(rows[0][0].draftId, sent.message_id);

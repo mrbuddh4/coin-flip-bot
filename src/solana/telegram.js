@@ -14,22 +14,24 @@ function depositInstructions(game, member, address) {
   if (game.token.address !== 'NATIVE') params.set('spl-token', game.token.address);
   return `${mainnet ? 'SOLANA MAINNET. Real funds.' : 'DEVNET ONLY. Test coins.'}\nGame: ${game.id}\n` +
     `Send exactly ${amount} ${game.token.symbol} from ${member.wallet}\n` +
-    `Shared recipient: ${address}\nMint: ${game.token.address}\nMemo (required): ${member.memo}\n` +
-    `Solana Pay URI: solana:${address}?${params}\n` +
-    `Then /soldeposit ${game.id} TRANSACTION_SIGNATURE\n` +
-    'Winner receives 90% of the pool (integer rounding remainder included). 5% enters the FLIP-holder pool and 5% is queued for burn. Payout goes to the game’s saved receiving wallet; refunds return to the sending wallet. Expires in 15 minutes; late payments must still be submitted for refund.';
+    `Send to: ${address}\nMint: ${game.token.address}\nMemo (required): ${member.memo}\n` +
+    `Wallet link: solana:${address}?${params}\n` +
+    `After you send it, type /soldeposit ${game.id} TRANSACTION_SIGNATURE\n` +
+    'Pay within 15 minutes. If you paid late, still submit the transaction for a refund. The winner gets 90% of the total. Refunds go back to the wallet that paid.';
 }
 function registerSolanaCommands(bot, service, { includeStart = true, allowLegacyGames = true } = {}) {
   const command = (name, handler) => bot.command(name, async ctx => {
     try { await handler(ctx, args(ctx)); }
-    catch (_) { await ctx.reply('Could not complete that command. Check the arguments, game state, registered wallet, exact mint, amount, memo and finalized signature. No replacement payout was created. Use /solhelp.'); }
+    catch (_) { await ctx.reply('That command did not work. Use /solhelp. If you already paid, do not pay again.'); }
   });
   if (includeStart) command('start', ctx => ctx.reply('Solana devnet pilot. Use /solhelp. Real funds are disabled.'));
   command('depositcheck', async (ctx, [signature]) => {
     if (ctx.chat.type !== 'private') return ctx.reply('Use /depositcheck privately with the bot.');
     await ctx.reply(await traceDeposit(service, String(ctx.from.id), signature));
   });
-  command('solhelp', ctx => ctx.reply(
+  command('solhelp', ctx => ctx.reply(!allowLegacyGames
+    ? 'To play, type /flip in a group. To see the steps, use /help.\n\nAlready paid? Use /depositcheck TRANSACTION_SIGNATURE in a private chat with the bot.'
+    :
     '/soltoken MINT (save a supported custom token)\n/soltokens (saved tokens)\n' +
     '/solflip SOL_OR_MINT AMOUNT SENDING_WALLET\n/soljoin GAME_ID SENDING_WALLET\n' +
     '/soldeposit GAME_ID TRANSACTION_SIGNATURE\n/solcancel GAME_ID\n/solstatus GAME_ID\n' +

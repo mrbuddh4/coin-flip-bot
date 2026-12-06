@@ -23,14 +23,14 @@ function paymentHandler(service) {
     return finish(200, `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Coin Flip deposit</title>
 <style>body{font:17px system-ui;max-width:640px;margin:2rem auto;padding:0 1rem;background:#101722;color:#eef2fa}code,textarea{overflow-wrap:anywhere}textarea{width:100%;box-sizing:border-box;font-size:14px}a{display:block;background:#b4f5cf;color:#10241a;padding:1rem;border-radius:12px;text-align:center;text-decoration:none}small{color:#bac7da}</style>
 <h1>Coin Flip deposit</h1><p><b>${escape(networkName(service.chain))}</b></p>
-<p>Send exactly <b>${escape(amount)} ${escape(game.token.symbol)}</b> from your registered wallet:</p><p><code>${escape(player.wallet)}</code></p>
+<p>Send exactly <b>${escape(amount)} ${escape(game.token.symbol)}</b> from this wallet:</p><p><code>${escape(player.wallet)}</code></p>
 <p style="white-space:pre-line">${escape(progress(game, player))}</p>
-<p>Recipient:</p><p><code>${escape(game.depositAddress)}</code></p><p>Mint:</p><p><code>${escape(game.token.address)}</code></p>
+<p>Send to:</p><p><code>${escape(game.depositAddress)}</code></p><p>Token address:</p><p><code>${escape(game.token.address)}</code></p>
 <p>Game memo:</p><p><code>${escape(player.memo)}</code></p>
-<p><a href="${escape(uri)}">Open in a Solana Pay compatible wallet</a></p>
-<p>Check your wallet's network, amount, recipient and memo before sending. A plain transfer can be matched only when its sender, exact asset and on-chain time identify one request. Include the memo when requests overlap. This link cannot authorize a transfer.</p>
+<p><a href="${escape(uri)}">Open Wallet</a></p>
+<p>Check the network, token, amount and address in your wallet. Add the memo if you have more than one open payment. This link does not send money.</p>
 <p>Payment request (press and hold to copy):</p><textarea readonly rows="6">${escape(uri)}</textarea>
-<p><small>Return to Telegram after sending. Tap Check Deposit once in Telegram. The bot waits for finalized confirmation before posting your funded challenge. A closed request cannot stop a transfer you already authorized in your wallet.</small></p></html>`);
+<p><small>After you send it, return to Telegram and tap Check Deposit once. Do not send a second payment while we check.</small></p></html>`);
   };
 }
 module.exports = { paymentHandler };

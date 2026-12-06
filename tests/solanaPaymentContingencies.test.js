@@ -119,11 +119,11 @@ integration('Solana partial payments and excess refunds', () => {
     expect(screen.text).toContain('Received: 0.04 SOL');
     expect(screen.text).toContain('Remaining: 0.06 SOL');
     expect(screen.text).toContain('Payment deadline:');
-    expect(screen.text).toContain('not a dollar value');
+    expect(screen.text).toContain('send only the amount still due');
     await callback(bot, '2', 's:deposit:' + g.id);
     const details = (await store.profile('2')).privateScreen;
-    expect(details.rows.flat().find(b => b.text === '📋 Copy Exact Amount').copy_text.text).toBe('0.06');
-    expect(details.text).toContain('amount=0.06');
+    expect(details.rows.flat().find(b => b.text === 'Copy Amount').copy_text.text).toBe('0.06');
+    expect(details.rows.flat().find(b => b.text === 'Copy Wallet Link').copy_text.text).toContain('amount=0.06');
     chain.verifyDeposit.mockResolvedValueOnce(60000000n);
     await service.deposit({ id: g.id, userId: '2', signature: 'topup' });
     expect((await store.get(g.id)).status).toBe('SETTLED');

@@ -91,7 +91,7 @@ const url = process.env.SOLANA_TEST_DATABASE_URL;
     expect((await rh.session('1')).resume.kind).toBe('create');expect(start.reply).toHaveBeenCalledWith(expect.stringContaining('Robinhood Chain'),expect.anything());
     await bot.handlers.text(ctx(1,'private',a));let profile=await rh.profile('1');expect(profile.wallet).toBe(a);expect(profile.privateScreen.chainKey).toBe('robinhood');
     const choose=ctx();choose.callbackQuery={data:'r:wallet:same'};await router.dispatch(choose,'action','robinhood');
-    expect((await rh.session('1')).step).toBe('token');expect(bot.telegram.editMessageText).toHaveBeenCalledWith(1,101,undefined,expect.stringContaining('Select a Token'),expect.anything());
+    expect((await rh.session('1')).step).toBe('token');expect(bot.telegram.editMessageText).toHaveBeenCalledWith(1,101,undefined,expect.stringContaining('Choose a Token'),expect.anything());
     expect((await sol.profile('1')).wallet).toBeUndefined();expect((await sol.profile('1')).privateScreen.chainKey).toBe('robinhood');
   });
   test('scanner retains failed block cursor, replays a finalized ERC20 and consumes once',async()=>{

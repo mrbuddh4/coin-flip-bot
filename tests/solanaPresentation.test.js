@@ -139,7 +139,7 @@ integration('Solana presentation on real PostgreSQL', () => {
   test('an explicitly rejected cached file is refreshed, while network ambiguity never triggers a second upload', async () => {
     const { SolanaInterface } = require('../src/solana/interface');
     await presentationGame(); const bot = fakeBot(), ui = new SolanaInterface(bot, service, {}); ui.videoDuration = 1000;
-    await store.saveMedia('coinflip-fast-v2-video:TestCoinFlipBot', { fileId: 'stale' });
+    await store.saveMedia('coinflip-fast-v1-video:TestCoinFlipBot', { fileId: 'stale' });
     bot.telegram.sendVideo.mockRejectedValueOnce({ response: { error_code: 400 } });
     await ui.render(); expect(bot.telegram.sendVideo).toHaveBeenCalledTimes(2);
     expect(bot.telegram.sendVideo.mock.calls[0][1]).toBe('stale'); expect(bot.telegram.sendVideo.mock.calls[1][1]).toHaveProperty('source');
@@ -160,12 +160,13 @@ integration('Solana presentation on real PostgreSQL', () => {
     const state = await store.session('1');
     await callback(bot, '1', `s:token:0:${state.nonce}`);
     const invalid = context('1', '.'); await bot.handlers.text(invalid);
-    expect((await store.profile('1')).privateScreen.text).toContain('Enter a positive amount');
+    expect((await store.profile('1')).privateScreen.text).toContain('Enter a number above 0');
     expect((await store.session('1')).step).toBe('amount');
     const entry = context('1', '.01'); await bot.handlers.text(entry);
     const [game] = await store.groupGames();
     expect(game.wager).toBe('10000000');
-    expect((await store.profile('1')).privateScreen.text).toContain('Copy the deposit address');
+    const deposit = (await store.profile('1')).privateScreen;
+    expect(deposit.rows.flat().find(b => b.text === 'Copy Address').copy_text.text).toBe(game.depositAddress);
     expect(await store.session('1')).toBeNull();
   });
   test('invalid custom mints never become favorites and paginated menus preserve exact selections', async () => {
@@ -236,8 +237,8 @@ integration('Solana presentation on real PostgreSQL', () => {
     await ui.depositMessage(context('1'), g);
     await service.deposit({ id: g.id, userId: '1', signature: 'auto-deposit' });
     await ui.refreshPrivateScreens();
-    expect((await store.profile('1')).privateScreen.text).toContain('Creator funded: true');
-    expect((await store.profile('1')).privateScreen.rows.flat().some(b => b.text === 'Post Funded Challenge')).toBe(true);
+    expect((await store.profile('1')).privateScreen.text).toContain('Creator paid: Yes');
+    expect((await store.profile('1')).privateScreen.rows.flat().some(b => b.text === 'Post Challenge')).toBe(true);
     const count = bot.telegram.editMessageText.mock.calls.length;
     await ui.refreshPrivateScreens(); expect(bot.telegram.editMessageText).toHaveBeenCalledTimes(count);
     await ui.home(context('1'));
@@ -246,7 +247,7 @@ integration('Solana presentation on real PostgreSQL', () => {
     await ui.status(context('2'), g.id);
     await service.deposit({ id: g.id, userId: '2', signature: 'auto-challenger' });
     await ui.refreshPrivateScreens();
-    expect((await store.profile('1')).privateScreen.text).toContain('Dashboard');
+    expect((await store.profile('1')).privateScreen.text).toContain('<b>Coin Flip</b>');
     expect((await store.profile('2')).privateScreen.text).toContain('FLIPPING');
     expect((await store.profile('2')).privateScreen.text).not.toContain('Winner:');
   });
@@ -370,7 +371,7 @@ integration('Solana presentation on real PostgreSQL', () => {
     await store.mutate(g.id, game => { game.ui.publishRequested = true; });
     await ui.render();
     expect(bot.telegram.sendVideo).toHaveBeenCalledWith('-100', 'challenge-clip-file-id', expect.objectContaining({
-      caption: expect.stringContaining('Awaiting a challenger'),
+      caption: expect.stringContaining('Tap Accept Challenge to join'),
       reply_markup: { inline_keyboard: [[expect.objectContaining({ text: 'Accept Challenge' })]] },
     }));
     expect(bot.telegram.sendMessage).not.toHaveBeenCalled();

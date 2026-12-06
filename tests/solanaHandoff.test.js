@@ -73,7 +73,7 @@ integration('Solana group-to-DM handoff on real PostgreSQL', () => {
     const entry = context('1', '/start ' + url.split('?start=')[1]);
     entry.reply.mockResolvedValue({ message_id: 201 });
     await bot.handlers.start(entry);
-    expect(entry.reply).toHaveBeenCalledWith(expect.stringContaining('Select a Token'), expect.anything());
+    expect(entry.reply).toHaveBeenCalledWith(expect.stringContaining('Choose a Token'), expect.anything());
     expect((await store.profile('1')).privateScreen.messageId).toBe(201);
     expect(bot.telegram.deleteMessage).toHaveBeenCalledWith(1, 100);
     const session = await store.session('1');
